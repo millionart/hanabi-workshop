@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use bevy::{camera::Viewport, prelude::*, ui::UiGlobalTransform, window::PrimaryWindow};
+use bevy::{camera::Viewport, prelude::*, ui::{UiGlobalTransform, UiSystems}, window::PrimaryWindow};
 use bevy_egui::{EguiContextSettings, EguiPlugin};
 use bevy_hanabi::HanabiPlugin;
 use jackdaw_editor_core::{inspector::file_card::SelectedFile, project::ProjectRoot};
