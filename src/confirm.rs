@@ -21,7 +21,8 @@ use bevy::{
     tasks::{AsyncComputeTaskPool, Task, block_on, futures_lite::future},
     window::WindowCloseRequested,
 };
-use bevy_egui::{EguiContexts, EguiPrimaryContextPass, egui};
+use bevy_egui::{EguiContexts, egui};
+use crate::plugins::editor::{Hosted, WorkshopCamera};
 
 use crate::{app_commands::AppCommand, document::DocumentContent};
 
@@ -33,12 +34,15 @@ impl Plugin for ConfirmPlugin {
         app.init_resource::<ConfirmState>()
             .add_systems(
                 Update,
-                (begin_confirm, on_window_close_requested, poll_guard_save),
+                (begin_confirm, poll_guard_save),
             )
-            .add_systems(EguiPrimaryContextPass, draw_confirm_dialog);
+            .add_systems(WorkshopCamera, draw_confirm_dialog);
 
-        #[cfg(target_os = "macos")]
-        app.add_systems(Update, patch_macos_quit_menu);
+        if !app.world().contains_resource::<Hosted>() {
+            app.add_systems(Update, on_window_close_requested);
+            #[cfg(target_os = "macos")]
+            app.add_systems(Update, patch_macos_quit_menu);
+        }
     }
 }
 
@@ -129,6 +133,8 @@ fn begin_confirm(
     // buffer, so gate both behind a `ParamSet`.
     mut messages: ParamSet<(MessageReader<AppCommand>, MessageWriter<AppCommand>)>,
     mut state: ResMut<ConfirmState>,
+    hosted: Option<Res<Hosted>>,
+    active: Res<crate::document::ActiveDocument>,
     docs: Query<(Entity, &DocumentContent)>,
 ) {
     let requests: Vec<Request> = messages
@@ -136,6 +142,7 @@ fn begin_confirm(
         .read()
         .filter_map(|cmd| match cmd {
             AppCommand::RequestCloseDocument(entity) => Some(Request::Close(*entity)),
+            AppCommand::RequestQuit if hosted.is_some() => active.0.map(Request::Close),
             AppCommand::RequestQuit => Some(Request::Quit),
             _ => None,
         })
@@ -202,6 +209,7 @@ fn on_window_close_requested(
 /// Draw the confirmation modal for the front document of the active prompt.
 fn draw_confirm_dialog(
     mut contexts: EguiContexts,
+    workshop_camera: Single<Entity, With<crate::plugins::editor::WorkshopCamera>>,
     mut state: ResMut<ConfirmState>,
     mut app: MessageWriter<AppCommand>,
     docs: Query<(Entity, &DocumentContent)>,
@@ -225,7 +233,7 @@ fn draw_confirm_dialog(
     let name = content.name().to_string();
     let has_path = content.path().is_some();
 
-    let ctx = contexts.ctx_mut()?;
+    let ctx = contexts.ctx_for_entity_mut(*workshop_camera)?;
     // Match the menu popups: darker fill, no border.
     let style = ctx.global_style();
     let frame = egui::Frame::popup(&style)

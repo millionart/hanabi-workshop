@@ -33,7 +33,7 @@ use bevy::{
     prelude::*,
     reflect::{PartialReflect, ReflectMut, ReflectRef},
 };
-use bevy_egui::EguiPrimaryContextPass;
+use crate::plugins::editor::WorkshopCamera;
 use bevy_hanabi::{
     EffectAsset, EffectProperties, Expr, ExprHandle, LiteralExpr, Module, Value,
     graph::expr::{PropertyExpr, PropertyHandle},
@@ -201,7 +201,7 @@ impl Plugin for ProxyPlugin {
                 (ensure_proxy, sync_proxy_on_edit_applied.after(EditSystems)),
             )
             .add_systems(
-                EguiPrimaryContextPass,
+                WorkshopCamera,
                 apply_live_value_edits.after(draw_editor_ui),
             );
     }

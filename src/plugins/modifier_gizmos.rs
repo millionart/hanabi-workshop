@@ -14,7 +14,7 @@ use bevy::{
     prelude::*,
     reflect::{TypePath, TypeRegistry},
 };
-use bevy_egui::EguiPrimaryContextPass;
+use crate::plugins::editor::WorkshopCamera;
 use bevy_hanabi::{
     AccelModifier, ConformToSphereModifier, KillAabbModifier, KillSphereModifier, Modifier,
     RadialAccelModifier, ScalarValue, SetPositionCircleModifier, SetPositionCone3dModifier,
@@ -223,7 +223,7 @@ impl Plugin for ModifierGizmoPlugin {
         app.init_asset::<GizmoAsset>()
             .init_resource::<ModifierGizmoPreviews>()
             .add_systems(
-                EguiPrimaryContextPass,
+                WorkshopCamera,
                 reconcile_modifier_gizmos
                     .after(draw_editor_ui)
                     .after(crate::proxy::apply_live_value_edits),

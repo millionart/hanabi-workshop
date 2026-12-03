@@ -1,7 +1,14 @@
 //! Wires the editor systems and creates the initial demo document.
 
 use bevy::{camera::visibility::RenderLayers, prelude::*};
-use bevy_egui::{EguiGlobalSettings, EguiPrimaryContextPass, PrimaryEguiContext};
+use bevy::ecs::schedule::ScheduleLabel;
+use bevy_egui::{EguiGlobalSettings, EguiSchedule};
+
+#[derive(Component, ScheduleLabel, Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct WorkshopCamera;
+
+#[derive(Resource)]
+pub(crate) struct Hosted;
 
 use crate::{
     app_commands::AppCommandPlugin,
@@ -49,29 +56,17 @@ impl Plugin for EditorPlugin {
                 Startup,
                 (configure_egui, setup_primary_camera, create_document_root).chain(),
             )
-            // Font registration: must run *after* `setup_primary_camera`
-            // has spawned the `PrimaryEguiContext` entity (whose
-            // required `EguiContext` component holds the egui context
-            // we need to `set_fonts` on). With
-            // `auto_create_primary_context = false`, bevy_egui's
-            // `EguiStartupSet::InitContexts` system is gated off and
-            // `.after(EguiStartupSet::InitContexts)` provides no real
-            // ordering — we must order against `setup_primary_camera`
-            // directly. Runs once at startup, never per-frame.
-            .add_systems(
-                Startup,
-                crate::ui::icons::install_fonts.after(setup_primary_camera),
-            )
+            .add_systems(Startup, crate::ui::icons::install_fonts.after(setup_primary_camera))
             .add_systems(
                 Update,
                 (
                     reconcile_documents.after(EditSystems),
                     apply_viewport_resizes.after(reconcile_documents),
-                    crate::ui::handle_history_shortcuts,
-                    crate::ui::handle_file_shortcuts,
+                    (crate::ui::handle_history_shortcuts, crate::ui::handle_file_shortcuts)
+                        .run_if(workshop_has_input),
                 ),
             )
-            .add_systems(EguiPrimaryContextPass, draw_editor_ui);
+            .add_systems(WorkshopCamera, draw_editor_ui);
     }
 }
 
@@ -79,11 +74,17 @@ fn configure_egui(mut egui_global_settings: ResMut<EguiGlobalSettings>) {
     egui_global_settings.auto_create_primary_context = false;
 }
 
-fn setup_primary_camera(mut commands: Commands) {
+fn setup_primary_camera(mut commands: Commands, hosted: Option<Res<Hosted>>) {
     commands.spawn((
-        PrimaryEguiContext,
-        Camera3d::default(),
-        Camera::default(),
+        WorkshopCamera,
+        EguiSchedule::new(WorkshopCamera),
+        Camera2d,
+        Camera {
+            is_active: hosted.is_none(),
+            order: if hosted.is_some() { 110 } else { 0 },
+            clear_color: ClearColorConfig::None,
+            ..default()
+        },
         RenderLayers::none(),
     ));
 }
@@ -97,4 +98,14 @@ fn create_document_root(mut commands: Commands) {
         ))
         .id();
     commands.insert_resource(DocumentRoot(root));
+}
+
+fn workshop_has_input(
+    hosted: Option<Res<Hosted>>,
+    camera: Single<&Camera, With<WorkshopCamera>>,
+    window: Single<&Window, With<bevy::window::PrimaryWindow>>,
+) -> bool {
+    hosted.is_none() || (camera.is_active && window.physical_cursor_position().is_some_and(|point| {
+        camera.physical_viewport_rect().is_some_and(|rect| rect.as_rect().contains(point))
+    }))
 }

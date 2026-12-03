@@ -86,6 +86,7 @@ impl Default for DocumentDock {
 /// [`DocumentTabViewer`]: crate::ui::document_tabs::DocumentTabViewer
 pub fn draw_editor_ui(
     mut contexts: EguiContexts,
+    workshop_camera: Single<Entity, With<crate::plugins::editor::WorkshopCamera>>,
     mut document_dock: ResMut<DocumentDock>,
     viewports: Res<DocumentViewports>,
     mut size_requests: ResMut<ViewportSizeRequests>,
@@ -151,7 +152,7 @@ pub fn draw_editor_ui(
         .map(|(c, _, _, _)| c.path().is_some())
         .unwrap_or(false);
 
-    let ctx = contexts.ctx_mut()?;
+    let ctx = contexts.ctx_for_entity_mut(*workshop_camera)?;
     let mut root_ui = egui::Ui::new(
         ctx.clone(),
         "editor_root".into(),

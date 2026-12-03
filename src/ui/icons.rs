@@ -36,8 +36,8 @@ const INTER_TTF: &[u8] = include_bytes!("../../assets/fonts/inter/InterVariable.
 /// families, then raises the dark theme's dim resting text colours. Runs once
 /// in `Startup` after `EguiStartupSet::InitContexts` has created the primary
 /// context.
-pub fn install_fonts(mut contexts: EguiContexts) {
-    let Ok(ctx) = contexts.ctx_mut() else {
+pub fn install_fonts(mut contexts: EguiContexts, workshop_camera: Single<Entity, With<crate::plugins::editor::WorkshopCamera>>) {
+    let Ok(ctx) = contexts.ctx_for_entity_mut(*workshop_camera) else {
         bevy::log::error!(
             "install_fonts: primary egui context not ready yet — FA icons will be tofu"
         );

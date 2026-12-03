@@ -30,6 +30,7 @@ fn command_modifier(keys: &ButtonInput<KeyCode>) -> bool {
 /// being edited).
 pub fn handle_history_shortcuts(
     mut contexts: EguiContexts,
+    workshop_camera: Single<Entity, With<crate::plugins::editor::WorkshopCamera>>,
     keys: Res<ButtonInput<KeyCode>>,
     active: Res<ActiveDocument>,
     mut history: MessageWriter<HistoryRequest>,
@@ -37,7 +38,7 @@ pub fn handle_history_shortcuts(
     let Some(doc) = active.0 else {
         return Ok(());
     };
-    let ctx = contexts.ctx_mut()?;
+    let ctx = contexts.ctx_for_entity_mut(*workshop_camera)?;
     if ctx.egui_wants_keyboard_input() {
         return Ok(());
     }
@@ -71,13 +72,14 @@ pub fn handle_history_shortcuts(
 ///   has no path yet; Shift-S always pops Save As.
 pub fn handle_file_shortcuts(
     mut contexts: EguiContexts,
+    workshop_camera: Single<Entity, With<crate::plugins::editor::WorkshopCamera>>,
     keys: Res<ButtonInput<KeyCode>>,
     active: Res<ActiveDocument>,
     docs: Query<&DocumentContent>,
     mut app: MessageWriter<AppCommand>,
     mut pending: ResMut<PendingFileDialogs>,
 ) -> Result {
-    let ctx = contexts.ctx_mut()?;
+    let ctx = contexts.ctx_for_entity_mut(*workshop_camera)?;
     if ctx.egui_wants_keyboard_input() {
         return Ok(());
     }

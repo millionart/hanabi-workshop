@@ -59,10 +59,19 @@ homepage.workspace = true
 description = "Editor for Hanabi particle effects"
 publish = false
 
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+jackdaw = ["dep:jackdaw_extension", "dep:jackdaw_editor_core"]
+jdext = ["jackdaw"]
+
 [lints]
 workspace = true
 
 [dependencies]
+jackdaw_extension = { git = "https://github.com/jbuehler23/jackdaw", tag = "v0.20.2", optional = true }
+jackdaw_editor_core = { git = "https://github.com/jbuehler23/jackdaw", tag = "v0.20.2", default-features = false, optional = true }
 bevy = { workspace = true, features = ["default", "dds"] }
 bevy_hanabi = { workspace = true, features = ["2d", "3d"] }
 bevy_egui.workspace = true
