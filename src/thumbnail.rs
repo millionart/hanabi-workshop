@@ -146,7 +146,7 @@ fn handle_thumbnail_requests(
     mut requests: MessageReader<ThumbnailRequest>,
     mut cache: ResMut<ThumbnailCache>,
     mut work: ResMut<ThumbnailWork>,
-    asset_server: Res<AssetServer>,
+    mut images: ResMut<Assets<Image>>,
     mut egui_textures: ResMut<EguiUserTextures>,
 ) {
     for ThumbnailRequest(path) in requests.read() {
@@ -162,8 +162,8 @@ fn handle_thumbnail_requests(
             continue;
         };
         if png.exists() {
-            let handle = load_registered(&asset_server, &mut egui_textures, &png);
-            cache.states.insert(path.clone(), ThumbState::Ready(handle));
+            let state = load_registered(&mut images, &mut egui_textures, &png);
+            cache.states.insert(path.clone(), state);
         } else {
             cache.states.insert(path.clone(), ThumbState::Generating);
             work.queue.push_back(GenJob {
@@ -264,7 +264,7 @@ fn advance_thumbnail_jobs(mut commands: Commands, mut jobs: Query<(Entity, &mut 
                   mut cache: ResMut<ThumbnailCache>,
                   mut work: ResMut<ThumbnailWork>,
                   mut layer_pool: ResMut<RenderLayerPool>,
-                  asset_server: Res<AssetServer>,
+                  mut images: ResMut<Assets<Image>>,
                   mut egui_textures: ResMut<EguiUserTextures>| {
                 // `save_to_disk` is bevy's own PNG writer; it does not create
                 // parent dirs, so ensure the cache dir exists first.
@@ -274,16 +274,10 @@ fn advance_thumbnail_jobs(mut commands: Commands, mut jobs: Query<(Entity, &mut 
                 save_to_disk(png.clone())(captured);
 
                 let state = if png.exists() {
-                    // Re-read the freshly written file even if this path was
-                    // loaded earlier this session (Regenerate rewrites the same
-                    // content-hash path); without a file watcher the AssetServer
-                    // would otherwise keep serving the stale cached image.
-                    asset_server.reload(png.clone());
-                    let handle = load_registered(&asset_server, &mut egui_textures, &png);
                     if let Some(dir) = thumbs_dir() {
                         enforce_cache_cap(&dir, CACHE_CAP_BYTES);
                     }
-                    ThumbState::Ready(handle)
+                    load_registered(&mut images, &mut egui_textures, &png)
                 } else {
                     warn!("failed to write thumbnail {}", png.display());
                     ThumbState::Failed
@@ -471,19 +465,25 @@ fn make_thumb_target(images: &mut Assets<Image>) -> Handle<Image> {
 
 /// Load a cached PNG via the asset server and register it with egui.
 ///
-/// The cache dir is outside `assets/`, so the load opts past the asset server's
-/// unapproved-path policy.
+/// Read the Workshop-owned PNG cache without changing the host asset server's path policy.
 fn load_registered(
-    asset_server: &AssetServer,
+    images: &mut Assets<Image>,
     egui_textures: &mut EguiUserTextures,
     png: &Path,
-) -> Handle<Image> {
-    let handle: Handle<Image> = asset_server
-        .load_builder()
-        .override_unapproved()
-        .load(png.to_path_buf());
-    egui_textures.add_image(EguiTextureHandle::Strong(handle.clone()));
-    handle
+) -> ThumbState {
+    use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
+    let result = std::fs::read(png).and_then(|bytes| Image::from_buffer(
+        &bytes, ImageType::Extension("png"), CompressedImageFormats::NONE, true,
+        ImageSampler::Default, default(),
+    ).map_err(std::io::Error::other));
+    match result {
+        Ok(image) => {
+            let handle = images.add(image);
+            egui_textures.add_image(EguiTextureHandle::Strong(handle.clone()));
+            ThumbState::Ready(handle)
+        }
+        Err(error) => { warn!("Cannot load thumbnail {}: {error}", png.display()); ThumbState::Failed }
+    }
 }
 
 /// Load a document's `EffectGraph` from a `.hnb` file, or `None` on read/parse

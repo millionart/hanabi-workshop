@@ -94,15 +94,19 @@ fn setup_primary_camera(mut commands: Commands, hosted: Option<Res<Hosted>>) {
     ));
 }
 
-fn create_document_root(mut commands: Commands) {
-    let root = commands
+fn create_document_root(mut commands: Commands, _hosted: Option<Res<Hosted>>) {
+    let mut root = commands
         .spawn((
             Name::new("DocumentRoot"),
             Transform::default(),
             Visibility::default(),
-        ))
-        .id();
-    commands.insert_resource(DocumentRoot(root));
+        ));
+    #[cfg(feature = "jackdaw")]
+    if _hosted.is_some() {
+        root.insert(jackdaw_extension::EditorEntity);
+    }
+    let id = root.id();
+    commands.insert_resource(DocumentRoot(id));
 }
 
 fn workshop_has_input(
