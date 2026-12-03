@@ -19,6 +19,10 @@ It edits a stable, serializable effect graph, bakes that graph into a Hanabi `Ef
 - Bundled sample pattern textures and example effects.
 - `.hnb` graph save/load, plus import of existing baked `EffectAsset` files.
 
+## Jackdaw
+
+Enable the `jackdaw` feature on this fork and register `hanabi_workshop::HanabiWorkshopExtension` with `ExtensionAppExt::register_extension` in a Jackdaw v0.20.2 host. In the editor, select a project `.hnb` and choose **Tools → Open Hanabi Effect**. The dock tab contains the Workshop graph, emitter controls and particle preview. Save inside that tab to update the document.
+
 ## Installation
 
 ### GitHub Releases
