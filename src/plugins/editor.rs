@@ -28,6 +28,11 @@ pub struct EditorPlugin;
 
 impl Plugin for EditorPlugin {
     fn build(&self, app: &mut App) {
+        let recents = if app.world().contains_resource::<Hosted>() {
+            crate::effect_library::RecentFiles { session_only: true, ..default() }
+        } else {
+            crate::effect_library::load_recent_files()
+        };
         app.init_resource::<ActiveDocument>()
             .init_resource::<RenderLayerPool>()
             .init_resource::<DocumentViewports>()
@@ -35,7 +40,7 @@ impl Plugin for EditorPlugin {
             .init_resource::<crate::ui::DocumentDock>()
             .init_resource::<TexturePlaceholder>()
             .init_resource::<ViewportGridAssets>()
-            .insert_resource(crate::effect_library::load_recent_files())
+            .insert_resource(recents)
             .insert_resource(crate::effect_library::ExampleLibrary(
                 crate::effect_library::discover_examples(),
             ))
@@ -66,7 +71,7 @@ impl Plugin for EditorPlugin {
                         .run_if(workshop_has_input),
                 ),
             )
-            .add_systems(WorkshopCamera, draw_editor_ui);
+            .add_systems(WorkshopCamera, draw_editor_ui.run_if(|camera: Single<&Camera, With<WorkshopCamera>>| camera.is_active));
     }
 }
 

@@ -72,6 +72,8 @@ pub fn discover_examples() -> Vec<EffectEntry> {
 /// Most-recent first, de-duplicated, and capped at [`RecentFiles::CAP`].
 #[derive(Resource, Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecentFiles {
+    #[serde(skip)]
+    pub(crate) session_only: bool,
     pub paths: Vec<PathBuf>,
 }
 
@@ -121,6 +123,7 @@ pub fn load_recent_files() -> RecentFiles {
 
 /// Persist the recent-files list to disk (best-effort).
 pub fn save_recent_files(recents: &RecentFiles) {
+    if recents.session_only { return; }
     let Some(path) = recents_path() else {
         return;
     };
